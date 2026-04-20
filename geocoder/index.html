@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高德批量地址转经纬度</title>
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <main class="page">
+        <section class="hero">
+            <div class="hero-nav">
+                <a class="hero-link active" href="./index.html">高德接口页面</a>
+                <a class="hero-link" href="./baidu.html">百度接口页面</a>
+            </div>
+            <p class="eyebrow">AMAP GEOCODER</p>
+            <h1>批量把中文地址转换成经纬度</h1>
+            <p class="subtitle">
+                当前页面通过本地后端代理调用高德接口，前端不再暴露密钥。
+                每行一条地址，支持批量处理、失败提取、仅重跑失败地址和 Excel 导出。
+            </p>
+        </section>
+
+        <section class="panel search-panel">
+            <form id="search-form" class="search-form">
+                <div class="controls controls-top">
+                    <label class="field key-field">
+                        <span>高德 Key</span>
+                        <input
+                            id="key-input"
+                            name="key"
+                            type="text"
+                            placeholder="请输入你自己的高德 Key"
+                            autocomplete="off"
+                            required
+                        >
+                    </label>
+
+                    <label class="field city-field">
+                        <span>城市范围（可选）</span>
+                        <input id="city-input" name="city" type="text" placeholder="例如：北京 / 110000">
+                    </label>
+                </div>
+
+                <div class="controls controls-top">
+                    <label class="field compact-field">
+                        <span>并发数</span>
+                        <input id="concurrency-input" name="concurrency" type="number" min="1" max="50" value="10">
+                    </label>
+
+                    <label class="field compact-field">
+                        <span>重试次数</span>
+                        <input id="retry-input" name="retry" type="number" min="0" max="10" value="2">
+                    </label>
+
+                    <label class="field compact-field">
+                        <span>请求间隔(ms)</span>
+                        <input id="delay-input" name="delay" type="number" min="0" max="5000" value="80">
+                    </label>
+
+                    <div class="action-group">
+                        <button id="submit-button" class="primary-button" type="submit">开始批量转换</button>
+                        <button id="stop-button" class="ghost-button" type="button" disabled>停止任务</button>
+                    </div>
+                </div>
+
+                <label class="field">
+                    <span>地址列表（一行一个）</span>
+                    <textarea
+                        id="addresses-input"
+                        name="addresses"
+                        rows="14"
+                        placeholder="北京市海淀区中关村大街27号&#10;上海市浦东新区世纪大道100号&#10;广州市天河区体育西路101号"
+                        required
+                    ></textarea>
+                </label>
+            </form>
+
+            <div class="tips">
+                <p>说明：每个用户都在页面里输入自己的高德 Key，后端只负责代理请求，不会把 Key 写死在代码里。</p>
+                <p>如果你部署到公网，别人也只能使用他们自己输入的 Key，不会共用你的 Key。</p>
+            </div>
+        </section>
+
+        <section class="panel result-panel">
+            <div class="result-header">
+                <h2>处理结果</h2>
+                <div class="result-actions">
+                    <button id="copy-first-button" class="ghost-button" type="button" disabled>复制第一条经纬度</button>
+                    <button id="extract-failed-button" class="ghost-button" type="button" disabled>提取失败地址</button>
+                    <button id="download-excel-button" class="ghost-button" type="button" disabled>下载 Excel</button>
+                </div>
+            </div>
+
+            <div id="status-box" class="status-box idle">还没有开始处理。</div>
+
+            <div class="progress-panel">
+                <div class="progress-bar">
+                    <div id="progress-fill" class="progress-fill"></div>
+                </div>
+                <div id="progress-text" class="progress-text">0 / 0</div>
+            </div>
+
+            <div class="summary-grid">
+                <div class="summary-card"><dt>总地址数</dt><dd id="total-count">0</dd></div>
+                <div class="summary-card"><dt>成功数</dt><dd id="success-count">0</dd></div>
+                <div class="summary-card"><dt>失败数</dt><dd id="failed-count">0</dd></div>
+                <div class="summary-card"><dt>已完成</dt><dd id="completed-count">0</dd></div>
+            </div>
+
+            <div class="table-wrap">
+                <table class="result-table">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>原始地址</th>
+                            <th>匹配地址</th>
+                            <th>纬度</th>
+                            <th>经度</th>
+                            <th>匹配级别</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="result-table-body">
+                        <tr><td colspan="7" class="empty-row">处理结果会显示在这里。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="failed-panel">
+                <div class="failed-panel-header">
+                    <h3>失败地址提取区</h3>
+                    <div class="result-actions">
+                        <button id="rerun-failed-button" class="ghost-button" type="button" disabled>仅重跑失败地址</button>
+                        <button id="copy-failed-button" class="ghost-button" type="button" disabled>复制失败地址</button>
+                    </div>
+                </div>
+                <textarea
+                    id="failed-addresses-output"
+                    class="failed-output"
+                    rows="8"
+                    placeholder="点击“提取失败地址”后，这里会列出失败的地址，一行一个。"
+                    readonly
+                ></textarea>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="./app.js"></script>
+</body>
+</html>
